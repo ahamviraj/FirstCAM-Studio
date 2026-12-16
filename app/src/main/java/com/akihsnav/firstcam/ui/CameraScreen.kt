@@ -1,7 +1,9 @@
 package com.akihsnav.firstcam.ui
 
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +40,11 @@ import com.akihsnav.firstcam.camera.CapabilityScanner
 import com.akihsnav.firstcam.camera.DeviceCapabilityReport
 import com.akihsnav.firstcam.camera.LockedCameraController
 import com.akihsnav.firstcam.camera.RecordingState
+import com.akihsnav.firstcam.metering.DeviceHealthMonitor
+import com.akihsnav.firstcam.metering.LumaFrameAnalyzer
+import com.akihsnav.firstcam.metering.MeteringSnapshot
 import com.akihsnav.firstcam.ui.theme.FirstCamColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,10 +62,35 @@ fun CameraScreen(
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var report by remember { mutableStateOf<DeviceCapabilityReport?>(null) }
+    var metering by remember { mutableStateOf(MeteringSnapshot()) }
+    var health by remember { mutableStateOf(DeviceHealthMonitor.read(context)) }
+    var showFramingGuide by remember { mutableStateOf(true) }
     val previewView = remember { PreviewView(context) }
 
+    val imageAnalysis = remember {
+        ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .apply {
+                setAnalyzer(
+                    ContextCompat.getMainExecutor(context),
+                    LumaFrameAnalyzer { snapshot -> metering = snapshot }
+                )
+            }
+    }
+
     DisposableEffect(Unit) {
-        onDispose { controller.release() }
+        onDispose {
+            imageAnalysis.clearAnalyzer()
+            controller.release()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            health = DeviceHealthMonitor.read(context)
+            delay(5_000L)
+        }
     }
 
     LaunchedEffect(lensFacing) {
@@ -70,13 +101,21 @@ fun CameraScreen(
             lifecycleOwner = lifecycleOwner,
             previewView = previewView,
             lensFacing = lensFacing,
-            report = report
+            report = report,
+            extraUseCases = listOf(imageAnalysis)
         )
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             factory = { previewView },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        CameraOverlay(
+            metering = metering,
+            health = health,
+            showFramingGuide = showFramingGuide,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -195,6 +234,13 @@ fun CameraScreen(
                 }
             ) {
                 Text("Unlock")
+            }
+
+            OutlinedButton(
+                enabled = !isRecording,
+                onClick = { showFramingGuide = !showFramingGuide }
+            ) {
+                Text(if (showFramingGuide) "Grid" else "No Grid")
             }
         }
 
