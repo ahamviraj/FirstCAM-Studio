@@ -10,12 +10,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.akihsnav.firstcam.ui.CameraScreen
 import com.akihsnav.firstcam.ui.CapabilityDebugScreen
 import com.akihsnav.firstcam.ui.theme.FirstCamTheme
 
@@ -44,6 +48,7 @@ class MainActivity : ComponentActivity() {
                         ) == PackageManager.PERMISSION_GRANTED
                     )
                 }
+                var showCapabilities by remember { mutableStateOf(false) }
 
                 val permissionLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
@@ -58,11 +63,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    if (hasCameraPermission) {
-                        CapabilityDebugScreen(
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                    } else {
+                    if (!hasCameraPermission) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Grant camera access to inspect device capabilities.",
+                                text = "Grant camera access to preview, inspect capabilities, and record.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Spacer(modifier = Modifier.height(16.dp))
@@ -85,6 +86,29 @@ class MainActivity : ComponentActivity() {
                                 Text("Grant Permission")
                             }
                         }
+                    } else if (showCapabilities) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(onClick = { showCapabilities = false }) {
+                                    Text("Back to Camera")
+                                }
+                            }
+                            CapabilityDebugScreen(modifier = Modifier.weight(1f))
+                        }
+                    } else {
+                        CameraScreen(
+                            onOpenCapabilities = { showCapabilities = true },
+                            modifier = Modifier.padding(innerPadding)
+                        )
                     }
                 }
             }
